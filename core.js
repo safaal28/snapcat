@@ -23,10 +23,18 @@
   ];
   // If you change a cat's id, add { oldId: 'newId' } here so saved messages and settings follow it.
   const ID_ALIASES = {};
+  // The sender's choice: how long a message stays once a cat has seen it.
   const TIMERS = [10, 30, 60];
   const DEFAULT_TIMER = 30;
+  const MAX_TIMER = Math.max(...TIMERS);
+  // Hard limit: every message is gone this long after sending, seen or not.
+  const DELETE_AFTER_MS = 24 * 60 * 60 * 1000;
   const MAX_LENGTH = 500;
-  const MESSAGES_KEY = 'snapcat.messages.v1';
+  // v2 added per-cat seen marks (issue #1). It gets its own key so a tab still running the
+  // old version can't drop or overwrite new messages. v1 is read, copied into v2, then
+  // removed (see write()); it is never written.
+  const MESSAGES_KEY = 'snapcat.messages.v2';
+  const LEGACY_MESSAGES_KEY = 'snapcat.messages.v1';
   const PREFS_KEY = 'snapcat.prefs.v1';
   // Shown for a saved message whose sender is no longer in USERS, instead of hiding it.
   const FORMER_CAT = { id: null, name: 'Former cat', emoji: '🐾' };
@@ -56,12 +64,38 @@
     return [...groups, ...dms];
   }
 
+  function membersOf(chatId) {
+    if (chatId.startsWith('dm:')) return chatId.slice(3).split('+');
+    const group = GROUPS.find((g) => g.id === chatId);
+    return group ? group.members : [];
+  }
+
   // ---------- Messages ----------
+  /*
+   * A message:
+   *   { id, chatId, from, text, filtered,
+   *     sentAt,     when it was sent (ms)
+   *     timerSec,   the sender's countdown, started separately for each cat
+   *     deleteAt,   sentAt + 24h: gone for everyone after this, seen or not
+   *     seenBy }    { catId: ms } when each cat first had it on screen
+   * The sender counts as having seen it when they send it.
+   */
+  const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
   function isValidMessage(m) {
-    return Boolean(m) && typeof m === 'object' &&
-      typeof m.id === 'string' && typeof m.chatId === 'string' &&
-      typeof m.from === 'string' && typeof m.text === 'string' &&
-      Number.isFinite(m.sentAt) && Number.isFinite(m.expiresAt);
+    if (!isObject(m) || typeof m.id !== 'string' || typeof m.chatId !== 'string' ||
+      typeof m.from !== 'string' || typeof m.text !== 'string' || !Number.isFinite(m.sentAt)) return false;
+    const current = Number.isFinite(m.deleteAt) && Number.isFinite(m.timerSec) && isObject(m.seenBy);
+    const old = Number.isFinite(m.expiresAt); // format before issue #1: one shared expiry
+    return current || old;
+  }
+
+  // Keys in a fixed order, so the same data always saves as the same text
+  // (otherwise two tabs could keep re-saving the same message at each other).
+  function sortedSeen(seenBy) {
+    const out = {};
+    for (const k of Object.keys(seenBy).sort()) if (Number.isFinite(seenBy[k])) out[k] = seenBy[k];
+    return out;
   }
 
   function migrateChatId(chatId, aliases) {
@@ -70,33 +104,85 @@
     return dmId(aliases[a] || a, aliases[b] || b);
   }
 
-  /** Apply id renames and drop entries that aren't messages at all. */
+  /** Bring a saved message up to the current format and apply id renames. */
+  function normalize(m, aliases) {
+    const seen = {};
+    if (isObject(m.seenBy)) for (const [k, v] of Object.entries(m.seenBy)) seen[aliases[k] || k] = v;
+    const base = {
+      id: m.id, chatId: migrateChatId(m.chatId, aliases), from: aliases[m.from] || m.from,
+      text: m.text, filtered: Number(m.filtered) || 0, sentAt: m.sentAt, seenBy: sortedSeen(seen),
+    };
+    // Old format: keep its original expiry, so nothing changes for messages already on screen.
+    const timerSec = Number.isFinite(m.deleteAt) ? m.timerSec : (m.expiresAt - m.sentAt) / 1000;
+    const deleteAt = Number.isFinite(m.deleteAt) ? m.deleteAt : m.expiresAt;
+    // Never trust saved limits further than the rules allow: a bad or edited value
+    // must not let a message outlive the 24-hour limit or the longest timer.
+    return {
+      ...base,
+      timerSec: Math.min(Math.max(0, timerSec), MAX_TIMER),
+      deleteAt: Math.min(deleteAt, m.sentAt + DELETE_AFTER_MS),
+    };
+  }
+
+  /** Apply format upgrades and id renames, and drop entries that aren't messages at all. */
   function migrateMessages(list, aliases) {
     const messages = [];
     let dropped = 0;
     for (const m of list) {
       if (!isValidMessage(m)) { dropped += 1; continue; }
-      messages.push({ ...m, from: aliases[m.from] || m.from, chatId: migrateChatId(m.chatId, aliases) });
+      messages.push(normalize(m, aliases));
     }
     return { messages, dropped };
   }
 
   /**
-   * Union of two message lists by id, minus anything expired, oldest first.
-   * Messages are never edited and are only ever removed by expiry, so a union
-   * can't lose anything: that is what makes saving from several tabs safe.
+   * Where a message stands for one cat.
+   * waiting:  they haven't seen it; it lasts until endsAt (the 24-hour limit).
+   * counting: they've seen it; it's gone for them at endsAt.
+   */
+  function timerFor(m, catId, now) {
+    const seenAt = m.seenBy[catId];
+    if (seenAt === undefined) return { state: 'waiting', endsAt: m.deleteAt };
+    return { state: 'counting', startedAt: seenAt, endsAt: Math.min(seenAt + m.timerSec * 1000, m.deleteAt) };
+  }
+
+  const visibleTo = (m, catId, now) => now < timerFor(m, catId, now).endsAt;
+
+  /** True once nobody can see it any more: past 24 hours, or every member's countdown is over. */
+  function isDone(m, now) {
+    if (now >= m.deleteAt) return true;
+    const members = membersOf(m.chatId);
+    return members.length > 0 && members.every((c) => m.seenBy[c] !== undefined && !visibleTo(m, c, now));
+  }
+
+  /** Two copies of the same message: keep every cat's seen mark, the earliest if both have one. */
+  function combine(a, b) {
+    const seen = { ...a.seenBy };
+    for (const [k, v] of Object.entries(b.seenBy)) seen[k] = seen[k] === undefined ? v : Math.min(seen[k], v);
+    return { ...a, seenBy: sortedSeen(seen) };
+  }
+
+  /**
+   * Union of two message lists by id, minus anything done, oldest first.
+   * Text never changes and seen marks are only ever added (earliest wins), so
+   * combining can't lose anything: that is what makes saving from several tabs safe.
    */
   function mergeMessages(a, b, now) {
     const byId = new Map();
-    for (const m of a.concat(b)) if (m.expiresAt > now) byId.set(m.id, m);
-    return [...byId.values()].sort((x, y) => (x.sentAt - y.sentAt) || (x.id < y.id ? -1 : 1));
+    for (const m of a.concat(b)) byId.set(m.id, byId.has(m.id) ? combine(byId.get(m.id), m) : m);
+    return [...byId.values()]
+      .filter((m) => !isDone(m, now))
+      .sort((x, y) => (x.sentAt - y.sentAt) || (x.id < y.id ? -1 : 1));
   }
 
   function createMessage({ id, chatId, from, text, timerSec, now, rand }) {
     const seconds = TIMERS.includes(timerSec) ? timerSec : DEFAULT_TIMER;
     const { text: clean, replaced } = filter.catify(String(text).trim().slice(0, MAX_LENGTH), rand);
     return {
-      message: { id, chatId, from, text: clean, sentAt: now, expiresAt: now + seconds * 1000, filtered: replaced },
+      message: {
+        id, chatId, from, text: clean, filtered: replaced,
+        sentAt: now, timerSec: seconds, deleteAt: now + DELETE_AFTER_MS, seenBy: { [from]: now },
+      },
       replaced,
     };
   }
@@ -105,7 +191,7 @@
   /**
    * Holds this tab's messages and keeps them in step with storage shared by other tabs.
    * @param {object} opts
-   * @param {{getItem(k:string):string|null, setItem(k:string,v:string):void}} opts.storage
+   * @param {{getItem(k:string):string|null, setItem(k:string,v:string):void, removeItem(k:string):void}} opts.storage
    * @param {() => number} [opts.now] clock in ms
    * @param {(event: object) => void} [opts.report] called for every failure; never throws into the app
    */
@@ -113,9 +199,16 @@
     let messages = [];
 
     function read() {
+      const current = readKey(MESSAGES_KEY);
+      if (current === null) return null;
+      const legacy = readKey(LEGACY_MESSAGES_KEY) || [];
+      return legacy.concat(current);
+    }
+
+    function readKey(key) {
       let raw;
       try {
-        raw = storage.getItem(MESSAGES_KEY);
+        raw = storage.getItem(key);
       } catch (err) {
         report({ type: 'storage-read-failed', message: errMsg(err) });
         return null;
@@ -137,14 +230,31 @@
       return result.messages;
     }
 
+    function hasLegacy() {
+      try {
+        return storage.getItem(LEGACY_MESSAGES_KEY) !== null;
+      } catch (_) {
+        return false; // already reported by read()
+      }
+    }
+
+    // Save to v2. Once that succeeds, anything left in v1 has been copied across (read()
+    // always includes it), so v1 is removed: its text must not outlive its own expiry.
     function write() {
       try {
         storage.setItem(MESSAGES_KEY, JSON.stringify(messages));
-        return true;
       } catch (err) {
         report({ type: 'storage-write-failed', message: errMsg(err) });
         return false;
       }
+      if (hasLegacy()) {
+        try {
+          storage.removeItem(LEGACY_MESSAGES_KEY);
+        } catch (err) {
+          report({ type: 'storage-write-failed', message: errMsg(err) });
+        }
+      }
+      return true;
     }
 
     // Read, merge and write in one synchronous step, so whatever another tab saved
@@ -161,12 +271,13 @@
        * holds (a save that lost a race), write them back so every tab converges.
        */
       sync() {
+        const legacy = hasLegacy();
         const stored = read();
         if (stored === null) return;
         const t = now();
-        const live = mergeMessages(stored, [], t);
-        messages = mergeMessages(messages, live, t);
-        if (messages.length > live.length) write();
+        const fromStorage = mergeMessages(stored, [], t);
+        messages = mergeMessages(messages, fromStorage, t);
+        if (legacy || JSON.stringify(messages) !== JSON.stringify(fromStorage)) write();
       },
 
       /** @returns {null | {message: object, replaced: number, saved: boolean}} null if the text is empty */
@@ -179,8 +290,25 @@
       },
 
       /**
-       * Remove expired messages. Uses the wall clock, so after a laptop sleeps every
-       * overdue message goes on the first call. Returns true if anything was removed.
+       * Record that a cat has these messages on screen. Only the first time counts,
+       * so looking again never restarts a countdown. Returns true if anything changed.
+       */
+      markSeen(ids, catId) {
+        const t = now();
+        const wanted = new Set(ids);
+        let changed = false;
+        messages = messages.map((m) => {
+          if (!wanted.has(m.id) || m.seenBy[catId] !== undefined || !visibleTo(m, catId, t)) return m;
+          changed = true;
+          return { ...m, seenBy: sortedSeen({ ...m.seenBy, [catId]: t }) };
+        });
+        if (changed) saveMerged();
+        return changed;
+      },
+
+      /**
+       * Remove messages nobody can see any more. Uses the wall clock, so after a laptop
+       * sleeps every overdue message goes on the first call. Returns true if any were removed.
        */
       sweep() {
         const before = messages.length;
@@ -190,10 +318,10 @@
         return true;
       },
 
-      /** Messages in a chat that haven't expired as of right now. */
-      live(chatId) {
+      /** Messages in a chat that this cat can see right now. */
+      live(chatId, catId) {
         const t = now();
-        return messages.filter((m) => m.chatId === chatId && m.expiresAt > t);
+        return messages.filter((m) => m.chatId === chatId && visibleTo(m, catId, t));
       },
 
       all() {
@@ -233,8 +361,9 @@
   }
 
   return {
-    USERS, GROUPS, TIMERS, DEFAULT_TIMER, MAX_LENGTH, MESSAGES_KEY, PREFS_KEY, FORMER_CAT,
-    userFor, dmId, chatsFor, migrateMessages, mergeMessages, createMessage, createStore,
-    loadPrefs, savePrefs,
+    USERS, GROUPS, TIMERS, DEFAULT_TIMER, DELETE_AFTER_MS, MAX_LENGTH,
+    MESSAGES_KEY, LEGACY_MESSAGES_KEY, PREFS_KEY, FORMER_CAT,
+    userFor, dmId, chatsFor, membersOf, timerFor, migrateMessages, mergeMessages, createMessage,
+    createStore, loadPrefs, savePrefs,
   };
 });
