@@ -26,11 +26,13 @@
   // The sender's choice: how long a message stays once a cat has seen it.
   const TIMERS = [10, 30, 60];
   const DEFAULT_TIMER = 30;
+  const MAX_TIMER = Math.max(...TIMERS);
   // Hard limit: every message is gone this long after sending, seen or not.
   const DELETE_AFTER_MS = 24 * 60 * 60 * 1000;
   const MAX_LENGTH = 500;
   // v2 added per-cat seen marks (issue #1). It gets its own key so a tab still running the
-  // old version can't drop or overwrite new messages. v1 is only read, never written.
+  // old version can't drop or overwrite new messages. v1 is read, copied into v2, then
+  // removed (see write()); it is never written.
   const MESSAGES_KEY = 'snapcat.messages.v2';
   const LEGACY_MESSAGES_KEY = 'snapcat.messages.v1';
   const PREFS_KEY = 'snapcat.prefs.v1';
@@ -110,9 +112,16 @@
       id: m.id, chatId: migrateChatId(m.chatId, aliases), from: aliases[m.from] || m.from,
       text: m.text, filtered: Number(m.filtered) || 0, sentAt: m.sentAt, seenBy: sortedSeen(seen),
     };
-    if (Number.isFinite(m.deleteAt)) return { ...base, timerSec: m.timerSec, deleteAt: m.deleteAt };
     // Old format: keep its original expiry, so nothing changes for messages already on screen.
-    return { ...base, timerSec: Math.max(0, (m.expiresAt - m.sentAt) / 1000), deleteAt: m.expiresAt };
+    const timerSec = Number.isFinite(m.deleteAt) ? m.timerSec : (m.expiresAt - m.sentAt) / 1000;
+    const deleteAt = Number.isFinite(m.deleteAt) ? m.deleteAt : m.expiresAt;
+    // Never trust saved limits further than the rules allow: a bad or edited value
+    // must not let a message outlive the 24-hour limit or the longest timer.
+    return {
+      ...base,
+      timerSec: Math.min(Math.max(0, timerSec), MAX_TIMER),
+      deleteAt: Math.min(deleteAt, m.sentAt + DELETE_AFTER_MS),
+    };
   }
 
   /** Apply format upgrades and id renames, and drop entries that aren't messages at all. */
@@ -182,7 +191,7 @@
   /**
    * Holds this tab's messages and keeps them in step with storage shared by other tabs.
    * @param {object} opts
-   * @param {{getItem(k:string):string|null, setItem(k:string,v:string):void}} opts.storage
+   * @param {{getItem(k:string):string|null, setItem(k:string,v:string):void, removeItem(k:string):void}} opts.storage
    * @param {() => number} [opts.now] clock in ms
    * @param {(event: object) => void} [opts.report] called for every failure; never throws into the app
    */
@@ -221,14 +230,31 @@
       return result.messages;
     }
 
+    function hasLegacy() {
+      try {
+        return storage.getItem(LEGACY_MESSAGES_KEY) !== null;
+      } catch (_) {
+        return false; // already reported by read()
+      }
+    }
+
+    // Save to v2. Once that succeeds, anything left in v1 has been copied across (read()
+    // always includes it), so v1 is removed: its text must not outlive its own expiry.
     function write() {
       try {
         storage.setItem(MESSAGES_KEY, JSON.stringify(messages));
-        return true;
       } catch (err) {
         report({ type: 'storage-write-failed', message: errMsg(err) });
         return false;
       }
+      if (hasLegacy()) {
+        try {
+          storage.removeItem(LEGACY_MESSAGES_KEY);
+        } catch (err) {
+          report({ type: 'storage-write-failed', message: errMsg(err) });
+        }
+      }
+      return true;
     }
 
     // Read, merge and write in one synchronous step, so whatever another tab saved
@@ -245,12 +271,13 @@
        * holds (a save that lost a race), write them back so every tab converges.
        */
       sync() {
+        const legacy = hasLegacy();
         const stored = read();
         if (stored === null) return;
         const t = now();
         const fromStorage = mergeMessages(stored, [], t);
         messages = mergeMessages(messages, fromStorage, t);
-        if (JSON.stringify(messages) !== JSON.stringify(fromStorage)) write();
+        if (legacy || JSON.stringify(messages) !== JSON.stringify(fromStorage)) write();
       },
 
       /** @returns {null | {message: object, replaced: number, saved: boolean}} null if the text is empty */

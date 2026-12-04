@@ -45,6 +45,7 @@
   const storage = (() => { try { return window.localStorage; } catch (_) { return null; } })() || {
     getItem() { throw new Error('localStorage is not available'); },
     setItem() { throw new Error('localStorage is not available'); },
+    removeItem() { throw new Error('localStorage is not available'); },
   };
   const store = core.createStore({ storage, report });
   const prefs = core.loadPrefs(storage, report);

@@ -14,6 +14,7 @@ function fakeStorage() {
     data,
     getItem: (k) => (data.has(k) ? data.get(k) : null),
     setItem: (k, v) => { data.set(k, String(v)); },
+    removeItem: (k) => { data.delete(k); },
   };
 }
 function fakeClock(start = 1_000_000) {
@@ -142,7 +143,7 @@ test('a timer that is not one of the choices falls back to the default', () => {
 });
 
 // ---------- Several tabs ----------
-test("two tabs marking 'seen' at the same time keep both cats' records", () => {
+test("two tabs that each record a seen mark before hearing from the other keep both", () => {
   const storage = fakeStorage();
   const now = fakeClock();
   const lunaTab = tab(storage, now).store;
@@ -157,6 +158,36 @@ test("two tabs marking 'seen' at the same time keep both cats' records", () => {
   assert.deepEqual(Object.keys(saved.seenBy).sort(), ['luna', 'mochi', 'whiskers']);
   lunaTab.sync();
   assert.deepEqual(Object.keys(lunaTab.all()[0].seenBy).sort(), ['luna', 'mochi', 'whiskers']);
+});
+
+test('a real collision: one tab saves in the middle of another tab saving, and it heals', () => {
+  const storage = fakeStorage();
+  const now = fakeClock();
+  const lunaTab = tab(storage, now).store;
+  const mochiTab = tab(storage, now).store;
+  const { message } = send(lunaTab, 'group news', 30, 'whiskers');
+  mochiTab.sync();
+
+  // Between Luna's tab reading storage and writing it, Mochi's tab saves its own mark.
+  const realSet = storage.setItem;
+  let collided = false;
+  storage.setItem = (k, v) => {
+    if (!collided && k === MESSAGES_KEY) {
+      collided = true;
+      storage.setItem = realSet;
+      mochiTab.markSeen([message.id], 'mochi');
+    }
+    realSet(k, v);
+  };
+  lunaTab.markSeen([message.id], 'luna');
+
+  // Luna's write landed last and didn't include Mochi's mark: it is missing from storage...
+  assert.equal(stored(storage)[0].seenBy.mochi, undefined);
+  // ...until Mochi's tab hears about Luna's save (the storage event) and writes its mark back.
+  mochiTab.sync();
+  lunaTab.sync();
+  assert.deepEqual(Object.keys(stored(storage)[0].seenBy), ['luna', 'mochi', 'whiskers']);
+  assert.deepEqual(Object.keys(lunaTab.all()[0].seenBy), ['luna', 'mochi', 'whiskers']);
 });
 
 test('the earliest seen time wins when two tabs disagree', () => {
@@ -238,6 +269,53 @@ test('messages saved in the old format still load and keep their old expiry', ()
   assert.equal(store.live(GROUP, 'mochi').length, 0);
 });
 
+test('old-format data is removed once it has been copied into the new format', () => {
+  const storage = fakeStorage();
+  const now = fakeClock();
+  storage.setItem(core.LEGACY_MESSAGES_KEY, JSON.stringify([
+    { id: 'live', chatId: GROUP, from: 'luna', text: 'still live', sentAt: now(), expiresAt: now() + 30 * SEC },
+    { id: 'gone', chatId: GROUP, from: 'luna', text: 'expired long ago', sentAt: 1, expiresAt: 2 },
+  ]));
+  tab(storage, now);
+  assert.equal(storage.getItem(core.LEGACY_MESSAGES_KEY), null);
+  assert.deepEqual(texts(stored(storage)), ['still live']);
+});
+
+test('old-format data is kept if the new format could not be saved', () => {
+  const storage = fakeStorage();
+  const now = fakeClock();
+  const old = JSON.stringify([{ id: 'o', chatId: GROUP, from: 'luna', text: 'x', sentAt: now(), expiresAt: now() + 30 * SEC }]);
+  storage.setItem(core.LEGACY_MESSAGES_KEY, old);
+  storage.setItem = () => { throw new Error('QuotaExceededError'); };
+  tab(storage, now);
+  assert.equal(storage.getItem(core.LEGACY_MESSAGES_KEY), old);
+});
+
+// ---------- Saved data can't stretch the limits ----------
+test('a saved message claiming to last longer than 24 hours is capped at 24 hours', () => {
+  const storage = fakeStorage();
+  const now = fakeClock();
+  storage.setItem(MESSAGES_KEY, JSON.stringify([{
+    id: 't', chatId: GROUP, from: 'luna', text: 'forever', sentAt: now(), timerSec: 10,
+    deleteAt: now() + 365 * 24 * HOUR, seenBy: { luna: now() },
+  }]));
+  const { store } = tab(storage, now);
+  assert.equal(store.all()[0].deleteAt, now() + DELETE_AFTER_MS);
+  now.advance(DELETE_AFTER_MS);
+  assert.equal(store.live(GROUP, 'mochi').length, 0);
+});
+
+test('a saved countdown longer than the longest timer is capped', () => {
+  const storage = fakeStorage();
+  const now = fakeClock();
+  storage.setItem(MESSAGES_KEY, JSON.stringify([{
+    id: 't', chatId: DM, from: 'whiskers', text: 'slow', sentAt: now(), timerSec: 99999,
+    deleteAt: now() + DELETE_AFTER_MS, seenBy: { whiskers: now() },
+  }]));
+  const { store } = tab(storage, now);
+  assert.equal(store.all()[0].timerSec, Math.max(...core.TIMERS));
+});
+
 // ---------- Failures are reported, and the app keeps working ----------
 test('when saving fails, the message still shows in this tab and the failure is reported', () => {
   const storage = fakeStorage();
@@ -250,7 +328,8 @@ test('when saving fails, the message still shows in this tab and the failure is 
 });
 
 test('when storage cannot be read at all, it is reported and nothing crashes', () => {
-  const storage = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+  const deny = () => { throw new Error('denied'); };
+  const storage = { getItem: deny, setItem: deny, removeItem: deny };
   const { store, reports } = tab(storage, fakeClock());
   assert.equal(reports[0].type, 'storage-read-failed');
   assert.ok(send(store, 'still works'));

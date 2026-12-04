@@ -43,13 +43,19 @@ Needs Node 18 or newer, no dependencies, works on macOS, Linux and Windows:
 npm test
 ```
 
+GitHub Actions runs the same tests on every pull request and on `main`, on Ubuntu and Windows with Node 18 and 22 (`.github/workflows/test.yml`).
+
 The `core.js` tests use a fake clock and fake storage. They cover: each cat's countdown starting when they see a message, separate countdowns in group chats, the 24-hour limit, a laptop waking from sleep, two tabs saving at the same moment, storage that is full, blocked or corrupt, and renaming a cat.
 
 ## Where data lives
 
 Messages and preferences (current cat, timer, last open chat per cat) are kept in `localStorage` under `snapcat.messages.v2` and `snapcat.prefs.v1`. Each message records when each cat first saw it. A message is removed from storage once every cat in the chat has seen it and their countdowns have ended, or at the 24-hour limit, whichever comes first (checked four times a second).
 
-`snapcat.messages.v1` is the format from before per-cat countdowns. It's read (so live messages carry over after an update) but never written, so a tab still running the old version can't damage new messages. Old and new versions don't see each other's new messages.
+`snapcat.messages.v1` is the format from before per-cat countdowns. The new version copies any live messages from it into v2 and then deletes it, so old text doesn't sit in storage after it expires. It never writes v1, so a tab still running the old version can't damage new messages. Old and new versions don't see each other's new messages.
+
+Saved limits are never trusted further than the rules allow: on load, a message's 24-hour limit and its countdown are capped, so a bad or edited value can't keep a message around longer.
+
+**What "gone for that cat" means.** When a cat's countdown ends, the message disappears from that cat's view everywhere (every tab, after reloads). Its text stays in this browser's storage until every cat in the chat has finished, or until the 24-hour limit. All cats share one browser, so storage can't be split per cat. If Mochi never opens a group chat, a message Luna already read can stay in storage for up to 24 hours.
 
 **Several tabs.** Each tab keeps its own copy of the messages. Saving never overwrites: a tab reads what's stored, merges in its own messages (keeping every cat's seen marks; if two tabs disagree, the earliest wins), and writes the result in one step. Text is never edited and seen marks are only ever added, so merging can't lose anything. If a save still loses a race, the tab that holds the message writes it back the next time it hears from another tab.
 
