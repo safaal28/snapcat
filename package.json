@@ -1,0 +1,12 @@
+{
+  "name": "snapcat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A cat-themed, AI-free, disappearing-message chat that runs entirely in the browser.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

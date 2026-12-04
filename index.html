@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SnapCat</title>
+  <!-- Optional: a URL that receives a JSON POST for every failure (see README). Empty = console and banner only. -->
+  <meta name="snapcat-report-url" content="">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <header class="brand">
+        <span class="logo" aria-hidden="true">🐱</span>
+        <div>
+          <h1>SnapCat</h1>
+          <p class="tagline">Snaps vanish. Cats remain. No AI allowed.</p>
+        </div>
+      </header>
+
+      <section class="whoami" aria-label="Switch user">
+        <h2>You are…</h2>
+        <div id="user-switcher" class="user-switcher" role="radiogroup"></div>
+      </section>
+
+      <section class="chats" aria-label="Chats">
+        <h2>Chats</h2>
+        <ul id="chat-list" class="chat-list"></ul>
+      </section>
+    </aside>
+
+    <main class="chat" aria-live="polite">
+      <div id="banner" class="banner" role="alert" hidden>
+        <span aria-hidden="true">🙀</span>
+        <span id="banner-text"></span>
+        <button id="banner-close" type="button" aria-label="Dismiss">✕</button>
+      </div>
+      <header class="chat-header">
+        <span id="chat-emoji" class="chat-emoji" aria-hidden="true"></span>
+        <div>
+          <h2 id="chat-title"></h2>
+          <p id="chat-subtitle" class="chat-subtitle"></p>
+        </div>
+      </header>
+
+      <ol id="messages" class="messages"></ol>
+
+      <form id="composer" class="composer" autocomplete="off">
+        <div class="timer-picker" role="radiogroup" aria-label="Message timer">
+          <span class="timer-label">⏳ Vanish in</span>
+          <div id="timer-options" class="timer-options"></div>
+        </div>
+        <div class="composer-row">
+          <input id="message-input" type="text" maxlength="500" placeholder="Type a mrrressage…" aria-label="Message">
+          <button type="submit" class="send" aria-label="Send">🐾 Send</button>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="filter.js"></script>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
