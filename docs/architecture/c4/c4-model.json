@@ -1,0 +1,2443 @@
+{
+  "version": "1",
+  "name": "SnapCat",
+  "description": "A cat-themed, AI-free chat whose messages vanish after a per-cat countdown; runs entirely in one browser with no accounts or server. Tests (test/, node --test) and CI (.github/workflows/test.yml) are not part of the running system and are not modelled.",
+  "elements": [
+    {
+      "id": "chat_user",
+      "type": "person",
+      "name": "Chat User",
+      "description": "Picks one of the preset cats and chats as them; can switch cats or use one tab per cat.",
+      "status": "inferred",
+      "assumption": true
+    },
+    {
+      "id": "snapcat",
+      "type": "system",
+      "name": "SnapCat",
+      "description": "Direct and group chats between preset cats, with disappearing messages and an AI-word filter.",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "report_endpoint",
+      "type": "system",
+      "name": "Failure Report Endpoint",
+      "description": "Optional address that receives failure reports; empty by default, so nothing is sent unless someone configures it.",
+      "external": true,
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "index.html",
+          "line": 8,
+          "note": "<meta name=\"snapcat-report-url\" content=\"\">"
+        }
+      ]
+    },
+    {
+      "id": "web_page",
+      "type": "container",
+      "parent": "snapcat",
+      "name": "SnapCat Web Page",
+      "technology": "Static HTML/CSS/JavaScript in the browser",
+      "shape": "webapp",
+      "description": "The whole app: one page that loads three plain scripts; no build step and no server code.",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "index.html",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "id": "browser_storage",
+      "type": "container",
+      "parent": "snapcat",
+      "name": "Browser Storage",
+      "technology": "localStorage",
+      "shape": "database",
+      "description": "Messages (snapcat.messages.v2) and settings (snapcat.prefs.v1), shared by every SnapCat tab in this browser.",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 36,
+          "note": "messages key"
+        },
+        {
+          "file": "app.js",
+          "line": 45,
+          "note": "localStorage handed to the store"
+        }
+      ]
+    },
+    {
+      "id": "screen",
+      "type": "component",
+      "parent": "web_page",
+      "name": "Screen Controller",
+      "technology": "Browser JavaScript (DOM, IntersectionObserver)",
+      "description": "Draws the screen, handles clicks, notices which messages are on screen, runs the clock and reports failures.",
+      "files": [
+        "app.js"
+      ],
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 50
+        }
+      ],
+      "quality": {
+        "score": 100,
+        "grade": "A",
+        "reasons": []
+      }
+    },
+    {
+      "id": "chat_core",
+      "type": "component",
+      "parent": "web_page",
+      "name": "Chat Core",
+      "technology": "Plain JavaScript (UMD, no DOM)",
+      "description": "Cats, chats and messages: per-cat countdowns, the 24-hour limit, and saving and merging across tabs.",
+      "files": [
+        "core.js"
+      ],
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 198
+        }
+      ],
+      "quality": {
+        "score": 92,
+        "grade": "A",
+        "reasons": [
+          "1 long function (over 80 lines)"
+        ]
+      }
+    },
+    {
+      "id": "ai_filter",
+      "type": "component",
+      "parent": "web_page",
+      "name": "AI-Word Filter",
+      "technology": "Plain JavaScript (UMD, regex)",
+      "description": "Replaces AI-related words with random cat sounds before a message is stored.",
+      "files": [
+        "filter.js"
+      ],
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "filter.js",
+          "line": 49
+        }
+      ],
+      "quality": {
+        "score": 100,
+        "grade": "A",
+        "reasons": []
+      }
+    },
+    {
+      "id": "page_shell",
+      "type": "component",
+      "parent": "web_page",
+      "name": "Page Shell",
+      "technology": "HTML / CSS",
+      "description": "Page structure, the playful cat styling, and the order the scripts load in.",
+      "files": [
+        "index.html",
+        "styles.css"
+      ],
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "index.html",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "id": "screen__report_26",
+      "type": "code",
+      "parent": "screen",
+      "name": "report()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 26
+        }
+      ]
+    },
+    {
+      "id": "screen__storage_45",
+      "type": "code",
+      "parent": "screen",
+      "name": "storage()",
+      "description": "---------- State ----------",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "id": "screen__saveprefs_52",
+      "type": "code",
+      "parent": "screen",
+      "name": "savePrefs()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 52
+        }
+      ]
+    },
+    {
+      "id": "screen__currentchat_54",
+      "type": "code",
+      "parent": "screen",
+      "name": "currentChat()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "screen__el_60",
+      "type": "code",
+      "parent": "screen",
+      "name": "el()",
+      "description": "---------- DOM helper ----------",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 60
+        }
+      ]
+    },
+    {
+      "id": "screen__renderusers_73",
+      "type": "code",
+      "parent": "screen",
+      "name": "renderUsers()",
+      "description": "---------- Rendering ----------",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 73
+        }
+      ]
+    },
+    {
+      "id": "screen__renderchats_82",
+      "type": "code",
+      "parent": "screen",
+      "name": "renderChats()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 82
+        }
+      ]
+    },
+    {
+      "id": "screen__renderheader_98",
+      "type": "code",
+      "parent": "screen",
+      "name": "renderHeader()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 98
+        }
+      ]
+    },
+    {
+      "id": "screen__rendermessages_107",
+      "type": "code",
+      "parent": "screen",
+      "name": "renderMessages()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 107
+        }
+      ]
+    },
+    {
+      "id": "screen__formatleft_146",
+      "type": "code",
+      "parent": "screen",
+      "name": "formatLeft()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 146
+        }
+      ]
+    },
+    {
+      "id": "screen__updatecountdowns_153",
+      "type": "code",
+      "parent": "screen",
+      "name": "updateCountdowns()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 153
+        }
+      ]
+    },
+    {
+      "id": "screen__markonscreenseen_180",
+      "type": "code",
+      "parent": "screen",
+      "name": "markOnScreenSeen()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 180
+        }
+      ]
+    },
+    {
+      "id": "screen__watchforseen_188",
+      "type": "code",
+      "parent": "screen",
+      "name": "watchForSeen()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 188
+        }
+      ]
+    },
+    {
+      "id": "screen__rendertimers_204",
+      "type": "code",
+      "parent": "screen",
+      "name": "renderTimers()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 204
+        }
+      ]
+    },
+    {
+      "id": "screen__renderall_213",
+      "type": "code",
+      "parent": "screen",
+      "name": "renderAll()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 213
+        }
+      ]
+    },
+    {
+      "id": "screen__toast_224",
+      "type": "code",
+      "parent": "screen",
+      "name": "toast()",
+      "description": "function in app.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 224
+        }
+      ]
+    },
+    {
+      "id": "screen__tick_249",
+      "type": "code",
+      "parent": "screen",
+      "name": "tick()",
+      "description": "---------- Clock ----------",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "app.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 249
+        }
+      ]
+    },
+    {
+      "id": "chat_core__userfor_43",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "userFor()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "id": "chat_core__errmsg_45",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "errMsg()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "id": "chat_core__defaultid_46",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "defaultId()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "id": "chat_core__dmid_51",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "dmId()",
+      "description": "---------- Chats ----------",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 51
+        }
+      ]
+    },
+    {
+      "id": "chat_core__chatsfor_55",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "chatsFor()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "id": "chat_core__membersof_67",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "membersOf()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 67
+        }
+      ]
+    },
+    {
+      "id": "chat_core__isobject_83",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "isObject()",
+      "description": "A message:",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 83
+        }
+      ]
+    },
+    {
+      "id": "chat_core__isvalidmessage_85",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "isValidMessage()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 85
+        }
+      ]
+    },
+    {
+      "id": "chat_core__sortedseen_95",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "sortedSeen()",
+      "description": "Keys in a fixed order, so the same data always saves as the same text",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 95
+        }
+      ]
+    },
+    {
+      "id": "chat_core__migratechatid_101",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "migrateChatId()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 101
+        }
+      ]
+    },
+    {
+      "id": "chat_core__normalize_108",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "normalize()",
+      "description": "Bring a saved message up to the current format and apply id renames.",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 108
+        }
+      ]
+    },
+    {
+      "id": "chat_core__migratemessages_128",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "migrateMessages()",
+      "description": "Apply format upgrades and id renames, and drop entries that aren't messages at all.",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 128
+        }
+      ]
+    },
+    {
+      "id": "chat_core__timerfor_143",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "timerFor()",
+      "description": "Where a message stands for one cat.",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 143
+        }
+      ]
+    },
+    {
+      "id": "chat_core__visibleto_149",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "visibleTo()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 149
+        }
+      ]
+    },
+    {
+      "id": "chat_core__isdone_152",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "isDone()",
+      "description": "True once nobody can see it any more: past 24 hours, or every member's countdown is over.",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 152
+        }
+      ]
+    },
+    {
+      "id": "chat_core__combine_159",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "combine()",
+      "description": "Two copies of the same message: keep every cat's seen mark, the earliest if both have one.",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 159
+        }
+      ]
+    },
+    {
+      "id": "chat_core__mergemessages_170",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "mergeMessages()",
+      "description": "Union of two message lists by id, minus anything done, oldest first.",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 170
+        }
+      ]
+    },
+    {
+      "id": "chat_core__createmessage_178",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "createMessage()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 178
+        }
+      ]
+    },
+    {
+      "id": "chat_core__createstore_198",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "createStore()",
+      "description": "Holds this tab's messages and keeps them in step with storage shared by other tabs.",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 198
+        }
+      ]
+    },
+    {
+      "id": "chat_core__read_201",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "read()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 201
+        }
+      ]
+    },
+    {
+      "id": "chat_core__readkey_208",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "readKey()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 208
+        }
+      ]
+    },
+    {
+      "id": "chat_core__haslegacy_233",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "hasLegacy()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 233
+        }
+      ]
+    },
+    {
+      "id": "chat_core__write_243",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "write()",
+      "description": "Save to v2. Once that succeeds, anything left in v1 has been copied across (read()",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 243
+        }
+      ]
+    },
+    {
+      "id": "chat_core__savemerged_262",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "saveMerged()",
+      "description": "Read, merge and write in one synchronous step, so whatever another tab saved",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 262
+        }
+      ]
+    },
+    {
+      "id": "chat_core__loadprefs_334",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "loadPrefs()",
+      "description": "---------- Preferences (current cat, timer, last open chat per cat) ----------",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 334
+        }
+      ]
+    },
+    {
+      "id": "chat_core__saveprefs_355",
+      "type": "code",
+      "parent": "chat_core",
+      "name": "savePrefs()",
+      "description": "function in core.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "core.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 355
+        }
+      ]
+    },
+    {
+      "id": "ai_filter__picksound_38",
+      "type": "code",
+      "parent": "ai_filter",
+      "name": "pickSound()",
+      "description": "function in filter.js",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "filter.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "filter.js",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "id": "ai_filter__catify_49",
+      "type": "code",
+      "parent": "ai_filter",
+      "name": "catify()",
+      "description": "Replace every forbidden term with a random cat sound.",
+      "status": "observed",
+      "tags": [
+        "generated",
+        "function"
+      ],
+      "group": "filter.js",
+      "exported": false,
+      "evidence": [
+        {
+          "file": "filter.js",
+          "line": 49
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "from": "chat_user",
+      "to": "screen",
+      "description": "Chats as a chosen cat in",
+      "technology": "Web browser",
+      "status": "inferred",
+      "assumption": true
+    },
+    {
+      "from": "page_shell",
+      "to": "screen",
+      "description": "Loads the screen code from",
+      "technology": "<script> tag",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "index.html",
+          "line": 67
+        }
+      ]
+    },
+    {
+      "from": "screen",
+      "to": "chat_core",
+      "description": "Sends, marks seen and lists messages through",
+      "technology": "Function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 236,
+          "note": "store.send"
+        },
+        {
+          "file": "app.js",
+          "line": 182,
+          "note": "store.markSeen"
+        }
+      ]
+    },
+    {
+      "from": "chat_core",
+      "to": "ai_filter",
+      "description": "Turns AI words into cat sounds via",
+      "technology": "Function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 180
+        }
+      ]
+    },
+    {
+      "from": "chat_core",
+      "to": "browser_storage",
+      "description": "Saves and merges messages and settings in",
+      "technology": "localStorage API",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 245,
+          "note": "setItem messages"
+        },
+        {
+          "file": "core.js",
+          "line": 211,
+          "note": "getItem"
+        }
+      ]
+    },
+    {
+      "from": "screen",
+      "to": "browser_storage",
+      "description": "Hears about other tabs' saves from",
+      "technology": "storage event",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 265
+        }
+      ]
+    },
+    {
+      "from": "screen",
+      "to": "report_endpoint",
+      "description": "Sends failure reports to (only if configured)",
+      "technology": "HTTPS POST via navigator.sendBeacon",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 31
+        }
+      ]
+    },
+    {
+      "from": "ai_filter__catify_49",
+      "to": "ai_filter__picksound_38",
+      "description": "Invokes pickSound()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "filter.js",
+          "line": 55,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__chatsfor_55",
+      "to": "chat_core__dmid_51",
+      "description": "Invokes dmId()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 61,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__combine_159",
+      "to": "chat_core__sortedseen_95",
+      "description": "Invokes sortedSeen()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 162,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__createmessage_178",
+      "to": "ai_filter__catify_49",
+      "description": "Invokes catify()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 180,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 1
+    },
+    {
+      "from": "chat_core__createstore_198",
+      "to": "chat_core__createmessage_178",
+      "description": "Invokes createMessage()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 285,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__createstore_198",
+      "to": "chat_core__haslegacy_233",
+      "description": "Invokes hasLegacy()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 274,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__createstore_198",
+      "to": "chat_core__mergemessages_170",
+      "description": "Invokes mergeMessages()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 278,
+          "note": "3 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 3
+    },
+    {
+      "from": "chat_core__createstore_198",
+      "to": "chat_core__read_201",
+      "description": "Invokes read()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 275,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__createstore_198",
+      "to": "chat_core__savemerged_262",
+      "description": "Invokes saveMerged()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 288,
+          "note": "3 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 3
+    },
+    {
+      "from": "chat_core__createstore_198",
+      "to": "chat_core__sortedseen_95",
+      "description": "Invokes sortedSeen()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 303,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__createstore_198",
+      "to": "chat_core__visibleto_149",
+      "description": "Invokes visibleTo()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 301,
+          "note": "2 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 2
+    },
+    {
+      "from": "chat_core__createstore_198",
+      "to": "chat_core__write_243",
+      "description": "Invokes write()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 280,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__isdone_152",
+      "to": "chat_core__membersof_67",
+      "description": "Invokes membersOf()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 154,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__isdone_152",
+      "to": "chat_core__visibleto_149",
+      "description": "Invokes visibleTo()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 155,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__isvalidmessage_85",
+      "to": "chat_core__isobject_83",
+      "description": "Invokes isObject()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 86,
+          "note": "2 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 2
+    },
+    {
+      "from": "chat_core__loadprefs_334",
+      "to": "chat_core__errmsg_45",
+      "description": "Invokes errMsg()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 339,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__loadprefs_334",
+      "to": "chat_core__migratechatid_101",
+      "description": "Invokes migrateChatId()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 345,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__loadprefs_334",
+      "to": "screen__report_26",
+      "description": "Invokes report()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 339,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 1
+    },
+    {
+      "from": "chat_core__mergemessages_170",
+      "to": "chat_core__combine_159",
+      "description": "Invokes combine()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 172,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__mergemessages_170",
+      "to": "chat_core__isdone_152",
+      "description": "Invokes isDone()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 174,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__migratechatid_101",
+      "to": "chat_core__dmid_51",
+      "description": "Invokes dmId()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 104,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__migratemessages_128",
+      "to": "chat_core__isvalidmessage_85",
+      "description": "Invokes isValidMessage()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 132,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__migratemessages_128",
+      "to": "chat_core__normalize_108",
+      "description": "Invokes normalize()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 133,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__normalize_108",
+      "to": "chat_core__isobject_83",
+      "description": "Invokes isObject()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 110,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__normalize_108",
+      "to": "chat_core__migratechatid_101",
+      "description": "Invokes migrateChatId()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 112,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__normalize_108",
+      "to": "chat_core__sortedseen_95",
+      "description": "Invokes sortedSeen()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 113,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__read_201",
+      "to": "chat_core__readkey_208",
+      "description": "Invokes readKey()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 202,
+          "note": "2 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 2
+    },
+    {
+      "from": "chat_core__readkey_208",
+      "to": "chat_core__errmsg_45",
+      "description": "Invokes errMsg()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 213,
+          "note": "2 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 2
+    },
+    {
+      "from": "chat_core__readkey_208",
+      "to": "chat_core__migratemessages_128",
+      "description": "Invokes migrateMessages()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 228,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__readkey_208",
+      "to": "screen__report_26",
+      "description": "Invokes report()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 213,
+          "note": "4 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 4
+    },
+    {
+      "from": "chat_core__savemerged_262",
+      "to": "chat_core__mergemessages_170",
+      "description": "Invokes mergeMessages()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 264,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__savemerged_262",
+      "to": "chat_core__read_201",
+      "description": "Invokes read()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 263,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__savemerged_262",
+      "to": "chat_core__write_243",
+      "description": "Invokes write()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 265,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__saveprefs_355",
+      "to": "chat_core__errmsg_45",
+      "description": "Invokes errMsg()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 359,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__saveprefs_355",
+      "to": "screen__report_26",
+      "description": "Invokes report()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 359,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 1
+    },
+    {
+      "from": "chat_core__visibleto_149",
+      "to": "chat_core__timerfor_143",
+      "description": "Invokes timerFor()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 149,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__write_243",
+      "to": "chat_core__errmsg_45",
+      "description": "Invokes errMsg()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 247,
+          "note": "2 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 2
+    },
+    {
+      "from": "chat_core__write_243",
+      "to": "chat_core__haslegacy_233",
+      "description": "Invokes hasLegacy()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 250,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "chat_core__write_243",
+      "to": "screen__report_26",
+      "description": "Invokes report()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 247,
+          "note": "2 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 2
+    },
+    {
+      "from": "screen__currentchat_54",
+      "to": "chat_core__chatsfor_55",
+      "description": "Invokes chatsFor()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 55,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 1
+    },
+    {
+      "from": "screen__markonscreenseen_180",
+      "to": "screen__renderchats_82",
+      "description": "Invokes renderChats()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 184,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__markonscreenseen_180",
+      "to": "screen__updatecountdowns_153",
+      "description": "Invokes updateCountdowns()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 183,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderall_213",
+      "to": "chat_core__userfor_43",
+      "description": "Invokes userFor()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 219,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 1
+    },
+    {
+      "from": "screen__renderall_213",
+      "to": "screen__renderchats_82",
+      "description": "Invokes renderChats()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 215,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderall_213",
+      "to": "screen__renderheader_98",
+      "description": "Invokes renderHeader()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 216,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderall_213",
+      "to": "screen__rendermessages_107",
+      "description": "Invokes renderMessages()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 217,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderall_213",
+      "to": "screen__rendertimers_204",
+      "description": "Invokes renderTimers()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 218,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderall_213",
+      "to": "screen__renderusers_73",
+      "description": "Invokes renderUsers()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 214,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderchats_82",
+      "to": "chat_core__chatsfor_55",
+      "description": "Invokes chatsFor()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 84,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 1
+    },
+    {
+      "from": "screen__renderchats_82",
+      "to": "screen__currentchat_54",
+      "description": "Invokes currentChat()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 83,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderchats_82",
+      "to": "screen__el_60",
+      "description": "Invokes el()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 86,
+          "note": "6 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 6
+    },
+    {
+      "from": "screen__renderchats_82",
+      "to": "screen__renderall_213",
+      "description": "Invokes renderAll()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 89,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderchats_82",
+      "to": "screen__saveprefs_52",
+      "description": "Invokes savePrefs()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 89,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderheader_98",
+      "to": "chat_core__userfor_43",
+      "description": "Invokes userFor()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 103,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 1
+    },
+    {
+      "from": "screen__renderheader_98",
+      "to": "screen__currentchat_54",
+      "description": "Invokes currentChat()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 99,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__rendermessages_107",
+      "to": "chat_core__userfor_43",
+      "description": "Invokes userFor()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 125,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 1
+    },
+    {
+      "from": "screen__rendermessages_107",
+      "to": "screen__currentchat_54",
+      "description": "Invokes currentChat()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 108,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__rendermessages_107",
+      "to": "screen__el_60",
+      "description": "Invokes el()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 115,
+          "note": "13 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 13
+    },
+    {
+      "from": "screen__rendermessages_107",
+      "to": "screen__updatecountdowns_153",
+      "description": "Invokes updateCountdowns()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 140,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__rendermessages_107",
+      "to": "screen__watchforseen_188",
+      "description": "Invokes watchForSeen()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 120,
+          "note": "2 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 2
+    },
+    {
+      "from": "screen__rendertimers_204",
+      "to": "screen__el_60",
+      "description": "Invokes el()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 205,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__rendertimers_204",
+      "to": "screen__saveprefs_52",
+      "description": "Invokes savePrefs()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 209,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderusers_73",
+      "to": "screen__el_60",
+      "description": "Invokes el()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 74,
+          "note": "3 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 3
+    },
+    {
+      "from": "screen__renderusers_73",
+      "to": "screen__renderall_213",
+      "description": "Invokes renderAll()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 78,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__renderusers_73",
+      "to": "screen__saveprefs_52",
+      "description": "Invokes savePrefs()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 78,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__tick_249",
+      "to": "screen__currentchat_54",
+      "description": "Invokes currentChat()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 251,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__tick_249",
+      "to": "screen__renderall_213",
+      "description": "Invokes renderAll()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 252,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__tick_249",
+      "to": "screen__updatecountdowns_153",
+      "description": "Invokes updateCountdowns()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 253,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    },
+    {
+      "from": "screen__updatecountdowns_153",
+      "to": "chat_core__timerfor_143",
+      "description": "Invokes timerFor()",
+      "technology": "function call",
+      "status": "inferred",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 159,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "medium",
+      "count": 1
+    },
+    {
+      "from": "screen__updatecountdowns_153",
+      "to": "screen__formatleft_146",
+      "description": "Invokes formatLeft()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 165,
+          "note": "2 call site(s)"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 2
+    },
+    {
+      "from": "screen__watchforseen_188",
+      "to": "screen__markonscreenseen_180",
+      "description": "Invokes markOnScreenSeen()",
+      "technology": "function call",
+      "status": "observed",
+      "evidence": [
+        {
+          "file": "app.js",
+          "line": 199,
+          "note": "call site"
+        }
+      ],
+      "generated": true,
+      "confidence": "high",
+      "count": 1
+    }
+  ],
+  "coverage": {
+    "files_total": 3,
+    "files_assigned": 3,
+    "percent": 100.0,
+    "code_elements": 45,
+    "unassigned_by_folder": {}
+  },
+  "analysis": {
+    "layers": {
+      "generate_code_level": {
+        "at": "2026-12-04T14:55:07-05:00"
+      },
+      "find_calls": {
+        "at": "2026-12-04T14:55:07-05:00"
+      },
+      "pin_evidence": {
+        "at": "2026-12-04T14:55:13-05:00"
+      },
+      "find_overlaps": {
+        "at": "2026-12-04T14:55:13-05:00"
+      },
+      "find_security": {
+        "at": "2026-12-04T14:55:13-05:00"
+      },
+      "find_quality": {
+        "at": "2026-12-04T14:55:13-05:00"
+      }
+    },
+    "at": "2026-12-04T14:55:13-05:00",
+    "commit": "e352f6ee5",
+    "dirty": true
+  },
+  "findings": [
+    {
+      "kind": "quality_long_function",
+      "score": 1.0,
+      "elements": [
+        "chat_core"
+      ],
+      "count": 1,
+      "summary": "1 functions over 80 lines, longest: createStore: 134 lines (core.js)",
+      "note": "Long functions usually do several jobs. Split by job so each part can be read and tested alone.",
+      "examples": [
+        {
+          "file": "core.js",
+          "line": 198,
+          "detail": "createStore: 134 lines"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "core.js",
+          "line": 198
+        }
+      ],
+      "id": "q1"
+    }
+  ],
+  "quality": {
+    "components": 3,
+    "average": 97,
+    "grades": {
+      "A": 3
+    }
+  }
+}
