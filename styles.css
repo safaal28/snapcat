@@ -225,6 +225,8 @@ h1, h2, p { margin: 0; }
   transition: width .25s linear, background-color .3s;
 }
 .msg.vanishing .timer-bar > span { background: var(--pink); }
+.msg.waiting .timer-bar > span { background: var(--lilac); }
+.msg.waiting .bubble { box-shadow: 0 0 0 3px var(--lilac); }
 .filtered-tag { background: #ffe4ec; color: #c2456b; border-radius: 999px; padding: 1px 7px; }
 
 @keyframes pop {

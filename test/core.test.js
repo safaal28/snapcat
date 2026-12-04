@@ -214,10 +214,21 @@ test('if a save is lost anyway, the tab still holding the message writes it back
 });
 
 // ---------- Upgrading from the old format ----------
+test('a tab running the old version does not touch new-format messages', () => {
+  const storage = fakeStorage();
+  const now = fakeClock();
+  const { store } = tab(storage, now);
+  send(store, 'new format', 10, 'whiskers', DM);
+  assert.equal(storage.getItem(core.LEGACY_MESSAGES_KEY), null, 'the old key is never written');
+  storage.setItem(core.LEGACY_MESSAGES_KEY, '[]'); // an old tab saving its (empty) list
+  store.sync();
+  assert.deepEqual(texts(store.live(DM, 'luna')), ['new format']);
+});
+
 test('messages saved in the old format still load and keep their old expiry', () => {
   const storage = fakeStorage();
   const now = fakeClock();
-  storage.setItem(MESSAGES_KEY, JSON.stringify([
+  storage.setItem(core.LEGACY_MESSAGES_KEY, JSON.stringify([
     { id: 'old', chatId: GROUP, from: 'luna', text: 'from before', sentAt: now(), expiresAt: now() + 30 * SEC, filtered: 0 },
   ]));
   const { store, reports } = tab(storage, now);

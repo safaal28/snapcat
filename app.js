@@ -81,7 +81,7 @@
   function renderChats() {
     const active = currentChat();
     $('chat-list').replaceChildren(...chatsFor(prefs.userId).map((c) => {
-      const live = store.live(c.id).length;
+      const unseen = store.live(c.id, prefs.userId).filter((m) => m.seenBy[prefs.userId] === undefined).length;
       return el('li', {}, [el('button', {
         type: 'button',
         class: 'chat-item' + (c.id === active.id ? ' active' : ''),
@@ -89,7 +89,7 @@
       }, [
         el('span', { class: 'avatar', text: c.emoji }),
         el('span', { class: 'name', text: c.name }, [el('span', { class: 'kind', text: c.kind })]),
-        live ? el('span', { class: 'badge', text: String(live), title: `${live} live snaps` }) : null,
+        unseen ? el('span', { class: 'badge', text: String(unseen), title: `${unseen} unseen snaps` }) : null,
       ])]);
     }));
   }
@@ -106,7 +106,8 @@
   function renderMessages() {
     const c = currentChat();
     const list = $('messages');
-    const live = store.live(c.id);
+    const live = store.live(c.id, prefs.userId);
+    renderedIds = live.map((m) => m.id).join(',');
     const wasAtBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
 
     if (!live.length) {
@@ -115,6 +116,7 @@
         el('span', { text: 'No snaps here. They vanish faster than a cat when the vacuum comes out.' }),
       ]));
       list.dataset.chat = c.id;
+      watchForSeen();
       return;
     }
 
@@ -137,6 +139,14 @@
     updateCountdowns();
     if (wasAtBottom || list.dataset.chat !== c.id) list.scrollTop = list.scrollHeight;
     list.dataset.chat = c.id;
+    watchForSeen();
+  }
+
+  function formatLeft(ms) {
+    const s = Math.ceil(ms / 1000);
+    if (s <= 60) return `${s}s`;
+    if (s < 3600) return `${Math.ceil(s / 60)}m`;
+    return `${Math.ceil(s / 3600)}h`;
   }
 
   function updateCountdowns() {
@@ -145,11 +155,49 @@
     for (const li of document.querySelectorAll('.msg[data-id]')) {
       const m = byId.get(li.dataset.id);
       if (!m) continue;
-      const left = Math.max(0, m.expiresAt - now);
-      li.querySelector('.countdown').textContent = `${Math.ceil(left / 1000)}s`;
-      li.querySelector('.timer-bar > span').style.width = `${(left / (m.expiresAt - m.sentAt)) * 100}%`;
-      li.classList.toggle('vanishing', left <= VANISHING_MS);
+      const timer = core.timerFor(m, prefs.userId, now);
+      const left = Math.max(0, timer.endsAt - now);
+      const waiting = timer.state === 'waiting';
+      li.classList.toggle('waiting', waiting);
+      li.classList.toggle('vanishing', !waiting && left <= VANISHING_MS);
+      li.querySelector('.countdown').textContent = waiting
+        ? `👀 waits until seen · gone in ${formatLeft(left)} if not`
+        : formatLeft(left);
+      li.querySelector('.timer-bar > span').style.width = waiting
+        ? '100%'
+        : `${(left / (timer.endsAt - timer.startedAt)) * 100}%`;
     }
+  }
+
+  // ---------- Noticing when a message is on screen ----------
+  // A message counts as seen by the current cat when at least half of it (or half the
+  // screen, for a very long one) is in view and the tab itself is visible.
+  let renderedIds = '';
+  let observer = null;
+  const onScreen = new Set();
+
+  function markOnScreenSeen() {
+    if (document.visibilityState !== 'visible' || onScreen.size === 0) return;
+    if (store.markSeen([...onScreen], prefs.userId)) {
+      updateCountdowns();
+      renderChats();
+    }
+  }
+
+  function watchForSeen() {
+    if (observer) observer.disconnect();
+    onScreen.clear();
+    if (!('IntersectionObserver' in window)) return;
+    observer = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const id = e.target.dataset.id;
+        const halfScreen = e.rootBounds ? e.rootBounds.height / 2 : Infinity;
+        const inView = e.isIntersecting && (e.intersectionRatio >= 0.5 || e.intersectionRect.height >= halfScreen);
+        if (inView) onScreen.add(id); else onScreen.delete(id);
+      }
+      markOnScreenSeen();
+    }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+    for (const li of document.querySelectorAll('.msg[data-id]')) observer.observe(li);
   }
 
   function renderTimers() {
@@ -198,16 +246,23 @@
 
   // ---------- Clock ----------
   function tick() {
-    if (store.sweep()) renderAll();
+    store.sweep();
+    const visibleNow = store.live(currentChat().id, prefs.userId).map((m) => m.id).join(',');
+    if (visibleNow !== renderedIds) renderAll();
     else updateCountdowns();
   }
   setInterval(tick, 250);
-  // Timers are paused while a laptop sleeps or a tab is hidden; catch up the moment it's back.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  // Timers are paused while a laptop sleeps or a tab is hidden; catch up the moment it's back,
+  // and count whatever is on screen as seen now that the tab is visible.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    tick();
+    markOnScreenSeen();
+  });
 
   // Another tab saved: merge its messages in (this never drops a live one).
   window.addEventListener('storage', (e) => {
-    if (e.key === MESSAGES_KEY || e.key === null) {
+    if (e.key === MESSAGES_KEY || e.key === core.LEGACY_MESSAGES_KEY || e.key === null) {
       store.sync();
       renderAll();
     }
