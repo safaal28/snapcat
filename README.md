@@ -71,7 +71,7 @@ Every failure goes through `report()` in `app.js`, which:
 2. shows a banner to the user when it affects them (storage full or blocked, saved data unreadable, a crash), once per kind of problem;
 3. if you set `<meta name="snapcat-report-url" content="https://…">` in `index.html`, also sends it to that URL as a JSON POST (via `navigator.sendBeacon`). The report contains the kind of failure, the error text, the time and the browser, never message text or cat names.
 
-Failure types: `storage-read-failed`, `storage-write-failed`, `storage-corrupt`, `messages-dropped`, `prefs-read-failed`, `prefs-write-failed`, `crash` (any uncaught error).
+Failure types: `storage-read-failed`, `storage-write-failed`, `storage-corrupt`, `messages-dropped`, `prefs-read-failed`, `prefs-write-failed`, `seen-detection-unavailable` (the browser can't tell when a message is on screen, so countdowns never start), `crash` (any uncaught error).
 
 With no report URL set, which is the default, failures only reach the user's screen and console. Nobody else hears about them.
 

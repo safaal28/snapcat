@@ -20,6 +20,7 @@
     'storage-corrupt': 'Saved snaps were unreadable and have been cleared.',
     'messages-dropped': 'Some saved snaps were unreadable and have been skipped.',
     'crash': 'Something went wrong in SnapCat. Reloading the page usually fixes it.',
+    'seen-detection-unavailable': 'This browser can’t tell when you’ve seen a snap, so countdowns won’t start. Snaps here will wait 24 hours.',
   };
   const reportedTypes = new Set();
 
@@ -176,6 +177,7 @@
   let renderedIds = '';
   let observer = null;
   const onScreen = new Set();
+  const canDetectSeen = 'IntersectionObserver' in window;
 
   function markOnScreenSeen() {
     if (document.visibilityState !== 'visible' || onScreen.size === 0) return;
@@ -188,7 +190,7 @@
   function watchForSeen() {
     if (observer) observer.disconnect();
     onScreen.clear();
-    if (!('IntersectionObserver' in window)) return;
+    if (!canDetectSeen) return; // reported once at startup
     observer = new IntersectionObserver((entries) => {
       for (const e of entries) {
         const id = e.target.dataset.id;
@@ -269,6 +271,7 @@
     }
   });
 
+  if (!canDetectSeen) report({ type: 'seen-detection-unavailable', message: 'IntersectionObserver is not supported' });
   store.sync();
   renderAll();
 })();
